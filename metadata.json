@@ -1,0 +1,6 @@
+{
+  "name": "Clicker Game",
+  "description": "Эпический кликер с кланами, биржей P2P, друзьями и сохранением прогресса на сервере",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Yandex Games Clicker & Clans</title>
+    <!-- Yandex Games SDK -->
+    <script src="https://yandex.ru/games/sdk/v2"></script>
+    <script id="yandex-sdk-mock">
+      // Check if we are running in development/preview environments
+      const isDevEnv = window.location.hostname.includes("run.app") || 
+                       window.location.hostname.includes("localhost") || 
+                       window.location.hostname.includes("127.0.0.1") ||
+                       window.location.hostname.includes("googleusercontent.com");
+
+      if (isDevEnv) {
+        console.warn("Initializing Yandex Games SDK simulator for testing...");
+        
+        // Define mock player database stored in localStorage with memory fallback to simulate custom player state saves safely
+        const memoryStorage = {};
+        const safeStorage = {
+          getItem: function(key) {
+            try {
+              return localStorage.getItem(key);
+            } catch (e) {
+              return memoryStorage[key] || null;
+            }
+          },
+          setItem: function(key, value) {
+            try {
+              localStorage.setItem(key, value);
+            } catch (e) {
+              memoryStorage[key] = String(value);
+            }
+          },
+          removeItem: function(key) {
+            try {
+              localStorage.removeItem(key);
+            } catch (e) {
+              delete memoryStorage[key];
+            }
+          },
+          clear: function() {
+            try {
+              localStorage.clear();
+            } catch (e) {
+              for (const prop in memoryStorage) {
+                delete memoryStorage[prop];
+              }
+            }
+          }
+        };
+
+        let mockData = {};
+        try {
+          const raw = safeStorage.getItem("yandex_mock_data");
+          if (raw && raw !== "undefined") {
+            mockData = JSON.parse(raw);
+          }
+        } catch (e) {
+          console.warn("Could not parse mock data, starting fresh:", e);
+        }
+
+        const mockPlayerState = {
+          uniqueID: safeStorage.getItem("yandex_mock_uid") || "yd_" + Math.random().toString(36).substring(2, 10).toUpperCase(),
+          name: safeStorage.getItem("yandex_mock_username") || "Яндекс Тестер",
+          photo: "https://avatars.githubusercontent.com/u/101234?v=4",
+          data: mockData
+        };
+        // Persist the mock UID
+        safeStorage.setItem("yandex_mock_uid", mockPlayerState.uniqueID);
+
+        window.YaGames = {
+          init: function() {
+            return Promise.resolve({
+              getPlayer: function(options) {
+                if (options && options.scopes) {
+                  console.log("[Yandex SDK Mock] Player retrieved with scopes:", options);
+                }
+                return Promise.resolve({
+                  getUniqueID: function() {
+                    return mockPlayerState.uniqueID;
+                  },
+                  getName: function() {
+                    return mockPlayerState.name;
+                  },
+                  getPhoto: function(size) {
+                    return mockPlayerState.photo;
+                  },
+                  getData: function() {
+                    console.log("[Yandex SDK Mock] getData called: ", mockPlayerState.data);
+                    return Promise.resolve(mockPlayerState.data);
+                  },
+                  setData: function(data) {
+                    console.log("[Yandex SDK Mock] setData called with: ", data);
+                    mockPlayerState.data = data;
+                    safeStorage.setItem("yandex_mock_data", JSON.stringify(data));
+                    return Promise.resolve();
+                  }
+                });
+              },
+              auth: {
+                openAuthDialog: function() {
+                  console.log("[Yandex SDK Mock] openAuthDialog called. User logged in successfully!");
+                  const userEnteredName = prompt("Введите никнейм для входа через Яндекс Игры (Или оставьте пустым для 'Яндекс Тестер'):", mockPlayerState.name);
+                  if (userEnteredName && userEnteredName.trim()) {
+                    mockPlayerState.name = userEnteredName.trim();
+                    safeStorage.setItem("yandex_mock_username", mockPlayerState.name);
+                  }
+                  return Promise.resolve();
+                }
+              },
+              getLeaderboards: function() {
+                return Promise.resolve({
+                  setLeaderboardScore: function(name, score) {
+                    console.log(`[Yandex SDK Mock] Submitted score ${score} to leaderboard: ${name}`);
+                    return Promise.resolve();
+                  }
+                });
+              },
+              adv: {
+                showRewardedVideo: function(options) {
+                  console.log("[Yandex SDK Mock] showRewardedVideo opened!");
+                  if (options && options.callbacks) {
+                    if (options.callbacks.onOpen) options.callbacks.onOpen();
+                    
+                    // Create a beautiful mock overlay inside the browser to simulate watching an ad!
+                    const adOverlay = document.createElement("div");
+                    adOverlay.style.position = "fixed";
+                    adOverlay.style.top = "0";
+                    adOverlay.style.left = "0";
+                    adOverlay.style.width = "100%";
+                    adOverlay.style.height = "100%";
+                    adOverlay.style.background = "rgba(0,0,0,0.92)";
+                    adOverlay.style.zIndex = "999999";
+                    adOverlay.style.display = "flex";
+                    adOverlay.style.flexDirection = "column";
+                    adOverlay.style.alignItems = "center";
+                    adOverlay.style.justifyContent = "center";
+                    adOverlay.style.color = "white";
+                    adOverlay.style.fontFamily = "sans-serif";
+                    
+                    adOverlay.innerHTML = `
+                      <div style="background:#151e2f; border: 2px solid #ffca28; padding: 30px; border-radius: 20px; text-align: center; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">
+                        <div style="font-size: 50px; margin-bottom: 15px;">📺</div>
+                        <h2 style="margin: 0 0 10px 0; color:#ffca28; font-size: 20px;">РЕКЛАМНЫЙ БЛОК ЯНДЕКСА</h2>
+                        <p style="font-size: 14px; color:#ccc; line-height:1.5;">Симуляция просмотра официальной видеорекламы от Яндекса...</p>
+                        <div style="font-size: 24px; font-weight: bold; margin: 15px 0;" id="ad-timer">3 сек...</div>
+                        <div style="font-size: 12px; color:#888;">После завершения таймера вы получите награду!</div>
+                      </div>
+                    `;
+                    document.body.appendChild(adOverlay);
+                    
+                    let timeLeft = 3;
+                    const interval = setInterval(() => {
+                      timeLeft -= 1;
+                      const timerEl = document.getElementById("ad-timer");
+                      if (timerEl) {
+                        timerEl.innerText = timeLeft > 0 ? `${timeLeft} сек...` : "Готово!";
+                      }
+                      if (timeLeft <= 0) {
+                        clearInterval(interval);
+                        document.body.removeChild(adOverlay);
+                        if (options.callbacks.onRewarded) options.callbacks.onRewarded();
+                        if (options.callbacks.onClose) options.callbacks.onClose();
+                      }
+                    }, 1000);
+                  }
+                },
+                showFullscreenAdv: function(options) {
+                  console.log("[Yandex SDK Mock] showFullscreenAdv opened!");
+                  if (options && options.callbacks) {
+                    if (options.callbacks.onOpen) options.callbacks.onOpen();
+                    
+                    const adOverlay = document.createElement("div");
+                    adOverlay.style.position = "fixed";
+                    adOverlay.style.top = "0";
+                    adOverlay.style.left = "0";
+                    adOverlay.style.width = "100%";
+                    adOverlay.style.height = "100%";
+                    adOverlay.style.background = "rgba(0,0,0,0.85)";
+                    adOverlay.style.zIndex = "999999";
+                    adOverlay.style.display = "flex";
+                    adOverlay.style.flexDirection = "column";
+                    adOverlay.style.alignItems = "center";
+                    adOverlay.style.justifyContent = "center";
+                    adOverlay.style.color = "white";
+                    adOverlay.style.fontFamily = "sans-serif";
+                    
+                    adOverlay.innerHTML = `
+                      <div style="background:#151e2f; border: 2px solid #5c6bc0; padding: 30px; border-radius: 20px; text-align: center; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">
+                        <div style="font-size: 50px; margin-bottom: 15px;">📢</div>
+                        <h2 style="margin: 0 0 10px 0; color:#8c9eff; font-size: 20px;">МЕЖСТРАНИЧНАЯ РЕКЛАМА</h2>
+                        <p style="font-size: 14px; color:#ccc; line-height:1.5;">Симуляция полноэкранной заставки от Яндекса...</p>
+                        <button id="close-ad-btn" style="background:#8c9eff; color:#111; font-weight:bold; border:none; padding:10px 20px; border-radius:10px; margin-top:20px; cursor:pointer;">Закрыть рекламу</button>
+                      </div>
+                    `;
+                    document.body.appendChild(adOverlay);
+                    
+                    document.getElementById("close-ad-btn").onclick = function() {
+                      document.body.removeChild(adOverlay);
+                      if (options.callbacks.onClose) options.callbacks.onClose(true);
+                    };
+                  }
+                }
+              }
+            });
+          }
+        };
+      }
+    </script>
+    <script id="fetch-intercept">
+      // Redirect API requests to our absolute backend server if running inside Yandex Games CDN (uploaded ZIP)
+      (function() {
+        const hostname = window.location.hostname;
+        if (hostname && !hostname.includes("localhost") && !hostname.includes("127.0.0.1") && !hostname.includes("run.app")) {
+          const originalFetch = window.fetch;
+          window.fetch = function(input, init) {
+            let url = typeof input === "string" ? input : (input instanceof URL ? input.href : "");
+            if (!url && input && input.url) {
+              url = input.url;
+            }
+            if (url && url.startsWith("/api/")) {
+              url = "https://ais-pre-ffzlyv5jd4onb2swsopj6w-728480963619.europe-west2.run.app" + url;
+            }
+            if (typeof input === "string") {
+              return originalFetch(url, init);
+            } else if (input instanceof URL) {
+              return originalFetch(new URL(url), init);
+            } else if (input && input.url) {
+              try {
+                const newRequest = new Request(url, input);
+                return originalFetch(newRequest, init);
+              } catch(e) {
+                return originalFetch(url, init);
+              }
+            }
+            return originalFetch(input, init);
+          };
+          console.log("[Fetch Intercept] Active! Routing API calls to the central Cloud Run backend.");
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
